@@ -148,7 +148,7 @@ def chat_api(client, messages, tools, args, stream=True):
     print('🧠: ', end='', flush=True)
     content, tool_calls = "", None
     for chunk in response:
-        if not chunk.choices:  # 仅包含用量统计等信息的分片
+        if not chunk.choices:  # 사용량 통계 등의 정보만 담긴 청크
             continue
         delta = chunk.choices[0].delta
         if delta.content:
@@ -203,37 +203,37 @@ def run_case(prompt, tools, args, model=None, tokenizer=None, client=None):
 
 
 def main():
-    parser = argparse.ArgumentParser(description="MiniMind ToolCall评测")
-    parser.add_argument('--backend', default='local', choices=['local', 'api'], type=str, help="推理后端（local=本地模型，api=OpenAI兼容接口）")
-    parser.add_argument('--load_from', default='../model', type=str, help="模型加载路径（model=原生torch权重，其他路径=transformers格式）")
-    parser.add_argument('--save_dir', default='../out', type=str, help="模型权重目录")
-    parser.add_argument('--weight', default='full_sft', type=str, help="权重名称前缀（pretrain, full_sft, rlhf, reason, ppo_actor, grpo, spo）")
-    parser.add_argument('--hidden_size', default=768, type=int, help="隐藏层维度")
-    parser.add_argument('--num_hidden_layers', default=8, type=int, help="隐藏层数量")
-    parser.add_argument('--use_moe', default=0, type=int, choices=[0, 1], help="是否使用MoE架构（0=否，1=是）")
-    parser.add_argument('--max_new_tokens', default=512, type=int, help="最大生成长度")
-    parser.add_argument('--temperature', default=0.9, type=float, help="生成温度，控制随机性（0-1，越大越随机）")
-    parser.add_argument('--top_p', default=0.9, type=float, help="nucleus采样阈值（0-1）")
-    parser.add_argument('--show_speed', default=0, type=int, help="显示decode速度（tokens/s）")
-    parser.add_argument('--device', default='cuda' if torch.cuda.is_available() else 'cpu', type=str, help="运行设备")
-    parser.add_argument('--api_base_url', default="http://localhost:11434/v1", type=str, help="OpenAI兼容接口的base_url")
-    parser.add_argument('--api_key', default='sk-123', type=str, help="OpenAI兼容接口的api_key")
-    parser.add_argument('--api_model', default='jingyaogong/minimind-3:latest', type=str, help="API请求时使用的模型名称")
-    parser.add_argument('--stream', default=1, type=int, help="API模式下是否流式输出（0=否，1=是）")
+    parser = argparse.ArgumentParser(description="MiniMind ToolCall 평가")
+    parser.add_argument('--backend', default='local', choices=['local', 'api'], type=str, help="추론 백엔드 (local=로컬 모델, api=OpenAI 호환 인터페이스)")
+    parser.add_argument('--load_from', default='../model', type=str, help="모델 로드 경로 (model=네이티브 torch 가중치, 그 외 경로=transformers 형식)")
+    parser.add_argument('--save_dir', default='../out', type=str, help="모델 가중치 디렉터리")
+    parser.add_argument('--weight', default='full_sft', type=str, help="가중치 이름 접두사 (pretrain, full_sft, rlhf, reason, ppo_actor, grpo, spo)")
+    parser.add_argument('--hidden_size', default=768, type=int, help="은닉층 차원")
+    parser.add_argument('--num_hidden_layers', default=8, type=int, help="은닉층 개수")
+    parser.add_argument('--use_moe', default=0, type=int, choices=[0, 1], help="MoE 아키텍처 사용 여부 (0=아니오, 1=예)")
+    parser.add_argument('--max_new_tokens', default=512, type=int, help="최대 생성 길이")
+    parser.add_argument('--temperature', default=0.9, type=float, help="생성 temperature, 무작위성 제어 (0-1, 클수록 무작위)")
+    parser.add_argument('--top_p', default=0.9, type=float, help="nucleus 샘플링 임계값 (0-1)")
+    parser.add_argument('--show_speed', default=0, type=int, help="decode 속도 표시 (tokens/s)")
+    parser.add_argument('--device', default='cuda' if torch.cuda.is_available() else 'cpu', type=str, help="실행 장치")
+    parser.add_argument('--api_base_url', default="http://localhost:11434/v1", type=str, help="OpenAI 호환 인터페이스의 base_url")
+    parser.add_argument('--api_key', default='sk-123', type=str, help="OpenAI 호환 인터페이스의 api_key")
+    parser.add_argument('--api_model', default='jingyaogong/minimind-3:latest', type=str, help="API 요청에 사용할 모델 이름")
+    parser.add_argument('--stream', default=1, type=int, help="API 모드에서 스트리밍 출력 여부 (0=아니오, 1=예)")
     args = parser.parse_args()
 
     model = tokenizer = client = None
     if args.backend == 'local': model, tokenizer = init_model(args)
     else: client = OpenAI(api_key=args.api_key, base_url=args.api_base_url)
 
-    input_mode = int(input('[0] 自动测试\n[1] 手动输入\n'))
+    input_mode = int(input('[0] 자동 테스트\n[1] 직접 입력\n'))
 
     cases = [{"prompt": case["prompt"], "tools": get_tools(case["tools"]), "tool_names": case["tools"]} for case in TEST_CASES] if input_mode == 0 else iter(lambda: {"prompt": input('💬: '), "tools": TOOLS, "tool_names": [t["function"]["name"] for t in TOOLS]}, {"prompt": "", "tools": TOOLS, "tool_names": []})
     for case in cases:
         if not case["prompt"]: break
         setup_seed(random.randint(0, 31415926))
         if input_mode == 0:
-            print(f'📦 可用工具: {case["tool_names"]}\n')
+            print(f'📦 사용 가능한 도구: {case["tool_names"]}\n')
             print(f'💬: {case["prompt"]}')
         run_case(case["prompt"], case["tools"], args, model=model, tokenizer=tokenizer, client=client)
         print('\n' + '-' * 50 + '\n')

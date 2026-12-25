@@ -1,5 +1,5 @@
 """
-训练工具函数集合
+학습용 유틸리티 함수 모음
 """
 import os
 import sys
@@ -18,7 +18,7 @@ from torch.utils.data import Sampler
 from transformers import AutoTokenizer, AutoModel, AutoModelForSequenceClassification
 from model.model_minimind import MiniMindForCausalLM
 
-# ======== 模型参数量 ========
+# ======== 모델 파라미터 수 ========
 def get_model_params(model, config):
     total = sum(p.numel() for p in model.parameters()) / 1e6
     n_routed = getattr(config, 'n_routed_experts', getattr(config, 'num_experts', 0))
@@ -32,28 +32,28 @@ def get_model_params(model, config):
     else: Logger(f'Model Params: {total:.2f}M')
 
 
-# ======== 主进程判断 ========
+# ======== 메인 프로세스 판별 ========
 def is_main_process():
     return not dist.is_initialized() or dist.get_rank() == 0
 
 
-# ======== 日志 ========
+# ======== 로그 ========
 def Logger(content):
     if is_main_process():
         print(content)
 
 
-# ======== 混合精度类型 ========
+# ======== 혼합 정밀도 타입 ========
 def resolve_dtype(dtype, device):
     if dtype != "bfloat16" or not torch.cuda.is_available() or torch.device(device).type != "cuda":
         return dtype
     if torch.cuda.is_bf16_supported(including_emulation=False):
         return dtype
-    Logger(f"{torch.cuda.get_device_name(device)} 不原生支持 bfloat16，已回退为 float16")
+    Logger(f"{torch.cuda.get_device_name(device)}: bfloat16을 네이티브로 지원하지 않아 float16으로 대체했습니다")
     return "float16"
 
 
-# ======== 学习率 ========
+# ======== 학습률 ========
 def get_lr(current_step, total_steps, lr, warmup_ratio=0.0):
     warmup = max(1, int(warmup_ratio * total_steps)) if warmup_ratio > 0 else 0
     # Training loops pass one-based steps; step 0 is before the first update.
@@ -63,10 +63,10 @@ def get_lr(current_step, total_steps, lr, warmup_ratio=0.0):
     return lr * (0.1 + 0.45 * (1 + math.cos(angle)))
 
 
-# ======== 分布式初始化 ========
+# ======== 분산 초기화 ========
 def init_distributed_mode():
     if int(os.environ.get("RANK", -1)) == -1:
-        return 0  # 非DDP模式
+        return 0  # DDP가 아닌 모드
 
     dist.init_process_group(backend="nccl")
     local_rank = int(os.environ["LOCAL_RANK"])
@@ -74,7 +74,7 @@ def init_distributed_mode():
     return local_rank
 
 
-# ======== 随机种子 ========
+# ======== 랜덤 시드 ========
 def setup_seed(seed: int):
     random.seed(seed)
     np.random.seed(seed)
@@ -85,7 +85,7 @@ def setup_seed(seed: int):
     torch.backends.cudnn.benchmark = False
 
 
-# ======== 断点保存与续训 ========
+# ======== 체크포인트 저장 및 이어서 학습 ========
 def lm_checkpoint(lm_config, weight='full_sft', model=None, optimizer=None, epoch=0, step=0, wandb=None, save_dir='../checkpoints', **kwargs):
     os.makedirs(save_dir, exist_ok=True)
     moe_path = '_moe' if lm_config.use_moe else ''
@@ -125,19 +125,19 @@ def lm_checkpoint(lm_config, weight='full_sft', model=None, optimizer=None, epoc
         os.replace(resume_tmp, resume_path)
         del state_dict, resume_data
         torch.cuda.empty_cache()
-    else:  # 加载模式
+    else:  # 로드 모드
         if os.path.exists(resume_path):
             ckp_data = torch.load(resume_path, map_location='cpu')
             saved_ws = ckp_data.get('world_size', 1)
             current_ws = dist.get_world_size() if dist.is_initialized() else 1
             if saved_ws != current_ws:
                 ckp_data['step'] = ckp_data['step'] * saved_ws // current_ws
-                Logger(f'GPU数量变化({saved_ws}→{current_ws})，step已自动转换为{ckp_data["step"]}')
+                Logger(f'GPU 개수 변경({saved_ws}→{current_ws}), 자동 변환된 step: {ckp_data["step"]}')
             return ckp_data
         return None
 
 
-# ======== 模型初始化 ========
+# ======== 모델 초기화 ========
 def init_model(lm_config, from_weight='pretrain', tokenizer_path='../model', save_dir='../out', device='cuda'):
     tokenizer = AutoTokenizer.from_pretrained(tokenizer_path)
     model = MiniMindForCausalLM(lm_config)
@@ -154,7 +154,7 @@ def init_model(lm_config, from_weight='pretrain', tokenizer_path='../model', sav
     return model.to(device), tokenizer
 
 
-# ======== 跳过批次采样器 ========
+# ======== 배치 건너뛰기 샘플러 ========
 class SkipBatchSampler(Sampler):
     def __init__(self, sampler, batch_size, skip_batches=0):
         self.sampler = sampler
@@ -181,7 +181,7 @@ class SkipBatchSampler(Sampler):
         return max(0, total_batches - self.skip_batches)
 
 
-# ======== 奖励模型 ========
+# ======== 보상 모델 ========
 class LMForRewardModel:
     def __init__(self, model_path, device="cuda", dtype=torch.float16):
         self.tokenizer = AutoTokenizer.from_pretrained(model_path, trust_remote_code=True)
@@ -202,13 +202,13 @@ class LMForRewardModel:
         return max(min(score, 3.0), -3.0)
 
 
-# ======== 数学表达式安全求值 ========
+# ======== 수식 안전 평가 ========
 def safe_math_eval(expression):
-    """对模型生成的数学表达式求值：支持 + - * / // % **、math 白名单函数与 pi/e/tau 常量。"""
-    def pow_guard(base, exp):  # 幂运算统一走这里，拦截 9**9**9 / 10**99999 这类把进程算死的输入
+    """모델이 생성한 수식을 계산한다: + - * / // % **, math 화이트리스트 함수, pi/e/tau 상수를 지원."""
+    def pow_guard(base, exp):  # 거듭제곱은 모두 여기를 거치며, 9**9**9 / 10**99999처럼 프로세스를 멈추게 하는 입력을 차단
         if abs(exp) > 1e4 or (abs(base) > 1 and abs(exp) * math.log10(abs(base)) > 100): raise ValueError('幂运算结果过大')
         return base ** exp
-    def resolve(node):  # 同时兼容 sqrt(4) 与 math.sqrt(4) 两种写法
+    def resolve(node):  # sqrt(4)와 math.sqrt(4) 두 가지 표기를 모두 지원
         if isinstance(node, ast.Name): return node.id
         if isinstance(node, ast.Attribute) and getattr(node.value, 'id', '') == 'math': return node.attr
     def walk(node):
@@ -232,7 +232,7 @@ def safe_math_eval(expression):
         raise ValueError('不支持的表达式语法') from None
 
 
-# ======== 重复惩罚 ========
+# ======== 반복 페널티 ========
 def rep_penalty(text, n=3, cap=0.5):
     cjk = ("\u3007\u3040-\u30ff\u3400-\u4dbf\u4e00-\u9fff\uf900-\ufaff\uac00-\ud7af"
            "\U00020000-\U0002ee5f\U0002f800-\U0002fa1f\U00030000-\U0003347f")

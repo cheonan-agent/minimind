@@ -29,7 +29,7 @@
 
 <div align="center">
 
-[中文](./README.md) | English
+[中文](https://github.com/jingyaogong/minimind/blob/master/README.md) | [한국어](./README.md) | English
 
 </div>
 

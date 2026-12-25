@@ -7,7 +7,7 @@ client = OpenAI(
 stream = True
 conversation_history_origin = []
 conversation_history = conversation_history_origin.copy()
-history_messages_num = 0  # 必须设置为偶数（Q+A），为0则不携带历史对话
+history_messages_num = 0  # 반드시 짝수로 설정 (Q+A), 0이면 이전 대화를 포함하지 않음
 while True:
     query = input('[Q]: ')
     conversation_history.append({"role": "user", "content": query})
@@ -18,7 +18,7 @@ while True:
         temperature=0.8,
         max_tokens=2048,
         top_p=0.8,
-        extra_body={"chat_template_kwargs": {"open_thinking": True}, "reasoning_effort": "medium"} # 思考开关
+        extra_body={"chat_template_kwargs": {"open_thinking": True}, "reasoning_effort": "medium"} # thinking 스위치
     )
     if not stream:
         if not response.choices or response.choices[0].message is None:

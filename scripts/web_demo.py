@@ -17,20 +17,20 @@ st.set_page_config(page_title="MiniMind", initial_sidebar_state="collapsed")
 
 st.markdown("""
     <style>
-        /* 添加操作按钮样式 */
+        /* 작업 버튼 스타일 추가 */
         .stButton button {
-            border-radius: 50% !important;  /* 改为圆形 */
-            width: 32px !important;         /* 固定宽度 */
-            height: 32px !important;        /* 固定高度 */
-            padding: 0 !important;          /* 移除内边距 */
+            border-radius: 50% !important;  /* 원형으로 변경 */
+            width: 32px !important;         /* 고정 너비 */
+            height: 32px !important;        /* 고정 높이 */
+            padding: 0 !important;          /* 안쪽 여백 제거 */
             background-color: transparent !important;
             border: 1px solid #ddd !important;
             display: flex !important;
             align-items: center !important;
             justify-content: center !important;
             font-size: 14px !important;
-            color: #666 !important;         /* 更柔和的颜色 */
-            margin: 5px 10px 5px 0 !important;  /* 调整按钮间距 */
+            color: #666 !important;         /* 더 부드러운 색상 */
+            margin: 5px 10px 5px 0 !important;  /* 버튼 간격 조정 */
         }
         .stButton button:hover {
             border-color: #999 !important;
@@ -44,9 +44,9 @@ st.markdown("""
             margin-bottom: -35px !important;
         }
         
-        /* 重置按钮基础样式 */
+        /* 버튼 기본 스타일 초기화 */
         .stButton > button {
-            all: unset !important;  /* 重置所有默认样式 */
+            all: unset !important;  /* 모든 기본 스타일 초기화 */
             box-sizing: border-box !important;
             border-radius: 50% !important;
             width: 18px !important;
@@ -65,7 +65,7 @@ st.markdown("""
             color: #888 !important;
             cursor: pointer !important;
             transition: all 0.2s ease !important;
-            margin: 0 2px !important;  /* 调整这里的 margin 值 */
+            margin: 0 2px !important;  /* 이 margin 값을 조정 */
         }
 
     </style>
@@ -73,7 +73,7 @@ st.markdown("""
 
 device = "cuda" if torch.cuda.is_available() else "cpu"
 
-# 多语言文本
+# 다국어 텍스트
 LANG_TEXTS = {
     'zh': {
         'settings': '模型设定调整',
@@ -107,7 +107,7 @@ def get_text(key):
     lang = st.session_state.get('lang', 'en')
     return LANG_TEXTS.get(lang, {}).get(key, LANG_TEXTS['zh'].get(key, key))
 
-# 工具定义
+# 도구 정의
 TOOLS = [
     {"type": "function", "function": {"name": "calculate_math", "description": "计算数学表达式", "parameters": {"type": "object", "properties": {"expression": {"type": "string", "description": "数学表达式"}}, "required": ["expression"]}}},
     {"type": "function", "function": {"name": "get_current_time", "description": "获取当前时间", "parameters": {"type": "object", "properties": {"timezone": {"type": "string", "default": "Asia/Shanghai"}}, "required": []}}},
@@ -151,7 +151,7 @@ def execute_tool(tool_name, args):
 
 
 def process_assistant_content(content, is_streaming=False):
-    # 处理tool_call标签，格式化显示
+    # tool_call 태그를 처리해 보기 좋게 표시
     if '<tool_call>' in content:
         def format_tool_call(match):
             try:
@@ -163,7 +163,7 @@ def process_assistant_content(content, is_streaming=False):
                 return match.group(0)
         content = re.sub(r'<tool_call>(.*?)</tool_call>', format_tool_call, content, flags=re.DOTALL)
     
-    # 流式生成且开启思考时，一开始就放到折叠里
+    # 스트리밍 생성 중 thinking이 켜져 있으면 처음부터 접이식 영역에 넣음
     if is_streaming and st.session_state.get('enable_thinking', False) and '</think>' not in content and '<think>' not in content:
         m = re.search(r'(\n\n(?:我是|您好|你好)[^\n]*)', content)
         if m and m.start(1) > 5:
@@ -177,7 +177,7 @@ def process_assistant_content(content, is_streaming=False):
     if '<think>' in content and '</think>' in content:
         def format_think(match):
             think_content = match.group(2)
-            if think_content.replace('\n', '').strip():  # 不是全换行
+            if think_content.replace('\n', '').strip():  # 줄바꿈만 있는 것이 아닌 경우
                 return f'<details open style="border-left: 2px solid #666; padding-left: 12px; margin: 8px 0;"><summary style="cursor: pointer; color: #888;">已思考</summary><div style="color: #aaa; font-size: 0.95em; margin-top: 8px; max-height: 100px; overflow-y: auto;">{think_content.strip()}</div></details>'
             return ''
         content = re.sub(r'(<think>)(.*?)(</think>)', format_think, content, flags=re.DOTALL)
@@ -241,7 +241,7 @@ def regenerate_answer(index):
     st.rerun()
 
 
-# 动态扫描模型目录
+# 모델 디렉터리를 동적으로 스캔
 script_dir = os.path.dirname(os.path.abspath(__file__))
 MODEL_PATHS = {}
 for d in sorted(os.listdir(script_dir), reverse=True):
@@ -252,14 +252,14 @@ for d in sorted(os.listdir(script_dir), reverse=True):
 if not MODEL_PATHS:
     MODEL_PATHS = {"No models found": ["", "No models"]}
 
-# 模型选择
+# 모델 선택
 selected_model = st.sidebar.selectbox('Model', list(MODEL_PATHS.keys()), index=0)
 model_path = MODEL_PATHS[selected_model][0]
 slogan = f"我是 {MODEL_PATHS[selected_model][1]}，有什么可以帮你的？" if st.session_state.get('lang', 'en') == 'zh' else f"I am {MODEL_PATHS[selected_model][1]}, how can I help you?"
 
 st.sidebar.markdown('<hr style="margin: 12px 0 16px 0;">', unsafe_allow_html=True)
 
-# 语言选择
+# 언어 선택
 lang_options = {'中文': 'zh', 'English': 'en'}
 current_lang = st.session_state.get('lang', 'en')
 lang_index = 0 if current_lang == 'zh' else 1
@@ -270,14 +270,14 @@ if lang_options[lang_label] != current_lang:
 
 st.sidebar.markdown('<hr style="margin: 12px 0 16px 0;">', unsafe_allow_html=True)
 
-# 参数设置
+# 파라미터 설정
 st.session_state.history_chat_num = st.sidebar.slider(get_text('history_rounds'), 0, 8, 0, step=2)
 st.session_state.max_new_tokens = st.sidebar.slider(get_text('max_length'), 256, 8192, 8192, step=1)
 st.session_state.temperature = st.sidebar.slider(get_text('temperature'), 0.6, 1.2, 0.90, step=0.01)
 
 st.sidebar.markdown('<hr style="margin: 12px 0 16px 0;">', unsafe_allow_html=True)
 
-# 功能开关
+# 기능 스위치
 st.session_state.enable_thinking = st.sidebar.checkbox(get_text('thinking'), value=False, help=get_text('think_tip'))
 st.session_state.selected_tools = []
 with st.sidebar.expander(get_text('tools')):
