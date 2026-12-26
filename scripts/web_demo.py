@@ -75,6 +75,22 @@ device = "cuda" if torch.cuda.is_available() else "cpu"
 
 # 다국어 텍스트
 LANG_TEXTS = {
+    'ko': {
+        'settings': '모델 설정',
+        'history_rounds': '이전 대화 턴 수',
+        'max_length': '최대 생성 길이',
+        'temperature': '온도 (Temperature)',
+        'thinking': '사고 모드',
+        'tools': '도구',
+        'language': '언어',
+        'send': 'MiniMind에게 메시지 보내기',
+        'disclaimer': 'AI가 생성한 내용은 부정확할 수 있으니 꼭 확인하세요',
+        'think_tip': '적응형 사고: 현재 멀티턴 대화나 Tool Call과 함께 쓰면 불안정할 수 있습니다',
+        'tool_select': '도구 선택 (최대 4개)',
+        'thought': '사고 완료',
+        'thinking_now': '사고 중...',
+        'slogan': '저는 {name}입니다. 무엇을 도와드릴까요?',
+    },
     'zh': {
         'settings': '模型设定调整',
         'history_rounds': '历史对话轮次',
@@ -87,6 +103,9 @@ LANG_TEXTS = {
         'disclaimer': 'AI 生成内容可能存在错误，请仔细核实',
         'think_tip': '自适应思考，目前多轮对话或Tool Call共存时思考不稳定',
         'tool_select': '工具选择（最多4个）',
+        'thought': '已思考',
+        'thinking_now': '思考中...',
+        'slogan': '我是 {name}，有什么可以帮你的？',
     },
     'en': {
         'settings': 'Model Settings',
@@ -100,12 +119,15 @@ LANG_TEXTS = {
         'disclaimer': 'AI-generated content may be inaccurate, please verify',
         'think_tip': 'Adaptive thinking; may be unstable with multi-turn or Tool Call',
         'tool_select': 'Tool Selection (max 4)',
+        'thought': 'Thought',
+        'thinking_now': 'Thinking...',
+        'slogan': 'I am {name}, how can I help you?',
     }
 }
 
 def get_text(key):
-    lang = st.session_state.get('lang', 'en')
-    return LANG_TEXTS.get(lang, {}).get(key, LANG_TEXTS['zh'].get(key, key))
+    lang = st.session_state.get('lang', 'ko')
+    return LANG_TEXTS.get(lang, {}).get(key, LANG_TEXTS['ko'].get(key, key))
 
 # 도구 정의
 TOOLS = [
@@ -120,9 +142,21 @@ TOOLS = [
 ]
 
 TOOL_SHORT_NAMES = {
-    'calculate_math': '数学', 'get_current_time': '时间', 'random_number': '随机',
-    'text_length': '字数', 'unit_converter': '单位', 'get_current_weather': '天气',
-    'get_exchange_rate': '汇率', 'translate_text': '翻译'
+    'ko': {
+        'calculate_math': '수학', 'get_current_time': '시간', 'random_number': '난수',
+        'text_length': '글자 수', 'unit_converter': '단위', 'get_current_weather': '날씨',
+        'get_exchange_rate': '환율', 'translate_text': '번역'
+    },
+    'zh': {
+        'calculate_math': '数学', 'get_current_time': '时间', 'random_number': '随机',
+        'text_length': '字数', 'unit_converter': '单位', 'get_current_weather': '天气',
+        'get_exchange_rate': '汇率', 'translate_text': '翻译'
+    },
+    'en': {
+        'calculate_math': 'Math', 'get_current_time': 'Time', 'random_number': 'Random',
+        'text_length': 'Length', 'unit_converter': 'Units', 'get_current_weather': 'Weather',
+        'get_exchange_rate': 'Exchange', 'translate_text': 'Translate'
+    }
 }
 
 def execute_tool(tool_name, args):
@@ -170,29 +204,29 @@ def process_assistant_content(content, is_streaming=False):
             i = m.start(1)
             think_part = content[:i]
             answer_part = content[i:]
-            return f'<details open style="border-left: 2px solid #666; padding-left: 12px; margin: 8px 0;"><summary style="cursor: pointer; color: #888;">已思考</summary><div style="color: #aaa; font-size: 0.95em; margin-top: 8px; max-height: 100px; overflow-y: auto;">{think_part.strip()}</div></details>{answer_part}'
+            return f'<details open style="border-left: 2px solid #666; padding-left: 12px; margin: 8px 0;"><summary style="cursor: pointer; color: #888;">{get_text("thought")}</summary><div style="color: #aaa; font-size: 0.95em; margin-top: 8px; max-height: 100px; overflow-y: auto;">{think_part.strip()}</div></details>{answer_part}'
         elif len(content) > 5:
-            return f'<details open style="border-left: 2px solid #666; padding-left: 12px; margin: 8px 0;"><summary style="cursor: pointer; color: #888;">思考中...</summary><div style="color: #aaa; font-size: 0.95em; margin-top: 8px; max-height: 100px; overflow-y: auto; display: flex; flex-direction: column-reverse;"><div style="margin-bottom: auto;">{content.strip().replace(chr(10), "<br>")}</div></div></details>'
+            return f'<details open style="border-left: 2px solid #666; padding-left: 12px; margin: 8px 0;"><summary style="cursor: pointer; color: #888;">{get_text("thinking_now")}</summary><div style="color: #aaa; font-size: 0.95em; margin-top: 8px; max-height: 100px; overflow-y: auto; display: flex; flex-direction: column-reverse;"><div style="margin-bottom: auto;">{content.strip().replace(chr(10), "<br>")}</div></div></details>'
 
     if '<think>' in content and '</think>' in content:
         def format_think(match):
             think_content = match.group(2)
             if think_content.replace('\n', '').strip():  # 줄바꿈만 있는 것이 아닌 경우
-                return f'<details open style="border-left: 2px solid #666; padding-left: 12px; margin: 8px 0;"><summary style="cursor: pointer; color: #888;">已思考</summary><div style="color: #aaa; font-size: 0.95em; margin-top: 8px; max-height: 100px; overflow-y: auto;">{think_content.strip()}</div></details>'
+                return f'<details open style="border-left: 2px solid #666; padding-left: 12px; margin: 8px 0;"><summary style="cursor: pointer; color: #888;">{get_text("thought")}</summary><div style="color: #aaa; font-size: 0.95em; margin-top: 8px; max-height: 100px; overflow-y: auto;">{think_content.strip()}</div></details>'
             return ''
         content = re.sub(r'(<think>)(.*?)(</think>)', format_think, content, flags=re.DOTALL)
 
     if '<think>' in content and '</think>' not in content:
         def format_think_in_progress(match):
             tc = match.group(1)
-            return f'<details open style="border-left: 2px solid #666; padding-left: 12px; margin: 8px 0;"><summary style="cursor: pointer; color: #888;">思考中...</summary><div style="color: #aaa; font-size: 0.95em; margin-top: 8px; max-height: 100px; overflow-y: auto; display: flex; flex-direction: column-reverse;"><div style="margin-bottom: auto;">{tc.strip().replace(chr(10), "<br>")}</div></div></details>'
+            return f'<details open style="border-left: 2px solid #666; padding-left: 12px; margin: 8px 0;"><summary style="cursor: pointer; color: #888;">{get_text("thinking_now")}</summary><div style="color: #aaa; font-size: 0.95em; margin-top: 8px; max-height: 100px; overflow-y: auto; display: flex; flex-direction: column-reverse;"><div style="margin-bottom: auto;">{tc.strip().replace(chr(10), "<br>")}</div></div></details>'
         content = re.sub(r'<think>(.*?)$', format_think_in_progress, content, flags=re.DOTALL)
 
     if '<think>' not in content and '</think>' in content:
         def format_think_no_start(match):
             think_content = match.group(1)
             if think_content.replace('\n', '').strip():
-                return f'<details open style="border-left: 2px solid #666; padding-left: 12px; margin: 8px 0;"><summary style="cursor: pointer; color: #888;">已思考</summary><div style="color: #aaa; font-size: 0.95em; margin-top: 8px; max-height: 100px; overflow-y: auto;">{think_content.strip()}</div></details>'
+                return f'<details open style="border-left: 2px solid #666; padding-left: 12px; margin: 8px 0;"><summary style="cursor: pointer; color: #888;">{get_text("thought")}</summary><div style="color: #aaa; font-size: 0.95em; margin-top: 8px; max-height: 100px; overflow-y: auto;">{think_content.strip()}</div></details>'
             return ''
         content = re.sub(r'(.*?)</think>', format_think_no_start, content, flags=re.DOTALL)
 
@@ -253,17 +287,17 @@ if not MODEL_PATHS:
     MODEL_PATHS = {"No models found": ["", "No models"]}
 
 # 모델 선택
-selected_model = st.sidebar.selectbox('Model', list(MODEL_PATHS.keys()), index=0)
+selected_model = st.sidebar.selectbox('모델 / Model', list(MODEL_PATHS.keys()), index=0)
 model_path = MODEL_PATHS[selected_model][0]
-slogan = f"我是 {MODEL_PATHS[selected_model][1]}，有什么可以帮你的？" if st.session_state.get('lang', 'en') == 'zh' else f"I am {MODEL_PATHS[selected_model][1]}, how can I help you?"
+slogan = get_text('slogan').format(name=MODEL_PATHS[selected_model][1])
 
 st.sidebar.markdown('<hr style="margin: 12px 0 16px 0;">', unsafe_allow_html=True)
 
 # 언어 선택
-lang_options = {'中文': 'zh', 'English': 'en'}
-current_lang = st.session_state.get('lang', 'en')
-lang_index = 0 if current_lang == 'zh' else 1
-lang_label = st.sidebar.radio('Language / 语言', list(lang_options.keys()), index=lang_index, horizontal=True)
+lang_options = {'한국어': 'ko', '中文': 'zh', 'English': 'en'}
+current_lang = st.session_state.get('lang', 'ko')
+lang_index = list(lang_options.values()).index(current_lang)
+lang_label = st.sidebar.radio('Language / 언어', list(lang_options.keys()), index=lang_index, horizontal=True)
 if lang_options[lang_label] != current_lang:
     st.session_state.lang = lang_options[lang_label]
     st.rerun()
@@ -285,7 +319,7 @@ with st.sidebar.expander(get_text('tools')):
     selected_count = sum(1 for tool in TOOLS if st.session_state.get(f"tool_{tool['function']['name']}", False))
     for tool in TOOLS:
         name = tool['function']['name']
-        short_name = TOOL_SHORT_NAMES.get(name, name)
+        short_name = TOOL_SHORT_NAMES[current_lang].get(name, name)
         checked = st.checkbox(short_name, key=f"tool_{name}", disabled=(selected_count >= 4 and not st.session_state.get(f"tool_{name}", False)))
         if checked and len(st.session_state.selected_tools) < 4:
             st.session_state.selected_tools.append(name)
