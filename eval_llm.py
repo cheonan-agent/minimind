@@ -46,7 +46,7 @@ def main():
     parser.add_argument('--temperature', default=0.85, type=float, help="생성 temperature, 무작위성 제어 (0-1, 클수록 무작위)")
     parser.add_argument('--top_p', default=0.95, type=float, help="nucleus 샘플링 임계값 (0-1)")
     parser.add_argument('--open_thinking', default=0, type=int, help="적응형 사고(adaptive thinking) 활성화 여부 (0=아니오, 1=예)")
-    parser.add_argument('--historys', default=0, type=int, help="함께 전달할 이전 대화 턴 수 (짝수여야 함, 0이면 이전 대화 미포함)")
+    parser.add_argument('--historys', default=0, type=int, help="함께 전달할 이전 대화 메시지 수 (짝수여야 함, 0이면 이전 대화 미포함)")
     parser.add_argument('--show_speed', default=1, type=int, help="decode 속도 표시 (tokens/s)")
     parser.add_argument('--device', default='cuda' if torch.cuda.is_available() else 'cpu', type=str, help="실행 장치")
     args = parser.parse_args()

@@ -77,7 +77,7 @@ device = "cuda" if torch.cuda.is_available() else "cpu"
 LANG_TEXTS = {
     'ko': {
         'settings': '모델 설정',
-        'history_rounds': '이전 대화 턴 수',
+        'history_rounds': '이전 대화 메시지 수',
         'max_length': '최대 생성 길이',
         'temperature': '온도 (Temperature)',
         'thinking': '사고 모드',
@@ -85,10 +85,12 @@ LANG_TEXTS = {
         'language': '언어',
         'send': 'MiniMind에게 메시지 보내기',
         'disclaimer': 'AI가 생성한 내용은 부정확할 수 있으니 꼭 확인하세요',
-        'think_tip': '적응형 사고: 현재 멀티턴 대화나 Tool Call과 함께 쓰면 불안정할 수 있습니다',
+        'think_tip': '현재 여러 턴에 걸쳐 대화하거나 도구를 호출할 때는 적응형 사고가 불안정합니다',
         'tool_select': '도구 선택 (최대 4개)',
         'thought': '사고 완료',
         'thinking_now': '사고 중...',
+        'calling_tool': '도구 호출 중', 'tool_result': '도구 호출 결과',
+        'sunny': '맑음', 'translation_result': '번역 결과',
         'slogan': '저는 {name}입니다. 무엇을 도와드릴까요?',
     },
     'zh': {
@@ -105,6 +107,8 @@ LANG_TEXTS = {
         'tool_select': '工具选择（最多4个）',
         'thought': '已思考',
         'thinking_now': '思考中...',
+        'calling_tool': '正在调用工具', 'tool_result': '工具调用结果',
+        'sunny': '晴', 'translation_result': '翻译结果',
         'slogan': '我是 {name}，有什么可以帮你的？',
     },
     'en': {
@@ -121,6 +125,8 @@ LANG_TEXTS = {
         'tool_select': 'Tool Selection (max 4)',
         'thought': 'Thought',
         'thinking_now': 'Thinking...',
+        'calling_tool': 'Calling tool', 'tool_result': 'Tool result',
+        'sunny': 'Clear', 'translation_result': 'Translation result',
         'slogan': 'I am {name}, how can I help you?',
     }
 }
@@ -185,6 +191,19 @@ def execute_tool(tool_name, args):
 
 
 def process_assistant_content(content, is_streaming=False):
+    # 모델에 전달하는 대화 기록은 그대로 두고, 화면에 표시할 때만 도구 결과를 번역한다.
+    if 'ToolCalled</div>' in content:
+        def format_tool_result(match):
+            name, result = match.groups()
+            if name == 'get_current_weather':
+                result = result.replace(': 晴,', f': {get_text("sunny")},')
+            elif name == 'translate_text':
+                result = result.replace('[翻译结果]', f'[{get_text("translation_result")}]', 1)
+            return f'>{get_text("tool_result")}</div><div><b>{name}</b>: {result}'
+
+        content = re.sub(r'>ToolCalled</div><div><b>(\w+)</b>: (\{.*?\})(?=</div></div>)',
+                         format_tool_result, content)
+
     # tool_call 태그를 처리해 보기 좋게 표시
     if '<tool_call>' in content:
         def format_tool_call(match):
@@ -192,7 +211,7 @@ def process_assistant_content(content, is_streaming=False):
                 tc = json.loads(match.group(1))
                 name = tc.get('name', 'unknown')
                 args = tc.get('arguments', {})
-                return f'<div style="background: rgba(80, 110, 150, 0.20); border: 1px solid rgba(140, 170, 210, 0.30); padding: 10px 12px; border-radius: 12px; margin: 6px 0;"><div style="font-size:12px;opacity:.75;display:block;margin:0 0 6px 0;line-height:1;">ToolCalling</div><div><b>{name}</b>: {json.dumps(args, ensure_ascii=False)}</div></div>'
+                return f'<div style="background: rgba(80, 110, 150, 0.20); border: 1px solid rgba(140, 170, 210, 0.30); padding: 10px 12px; border-radius: 12px; margin: 6px 0;"><div style="font-size:12px;opacity:.75;display:block;margin:0 0 6px 0;line-height:1;">{get_text("calling_tool")}</div><div><b>{name}</b>: {json.dumps(args, ensure_ascii=False)}</div></div>'
             except:
                 return match.group(0)
         content = re.sub(r'<tool_call>(.*?)</tool_call>', format_tool_call, content, flags=re.DOTALL)
